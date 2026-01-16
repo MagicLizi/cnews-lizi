@@ -1,0 +1,800 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CNews API 测试页面</title>
+    <style>
+        * { box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background: #f5f5f5;
+        }
+        h1 { color: #333; border-bottom: 2px solid #4CAF50; padding-bottom: 10px; }
+        h2 { color: #666; margin-top: 30px; }
+        .card {
+            background: white;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 10px 0;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .btn {
+            padding: 10px 20px;
+            margin: 5px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s;
+        }
+        .btn-primary { background: #4CAF50; color: white; }
+        .btn-primary:hover { background: #45a049; }
+        .btn-warning { background: #ff9800; color: white; }
+        .btn-warning:hover { background: #f57c00; }
+        .btn-danger { background: #f44336; color: white; }
+        .btn-danger:hover { background: #d32f2f; }
+        .btn-info { background: #2196F3; color: white; }
+        .btn-info:hover { background: #1976D2; }
+        .btn-purple { background: #9c27b0; color: white; }
+        .btn-purple:hover { background: #7b1fa2; }
+        .result {
+            background: #263238;
+            color: #aed581;
+            padding: 15px;
+            border-radius: 4px;
+            margin-top: 10px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 13px;
+            white-space: pre-wrap;
+            word-break: break-all;
+            max-height: 400px;
+            overflow-y: auto;
+        }
+        .status {
+            display: inline-block;
+            padding: 3px 8px;
+            border-radius: 3px;
+            font-size: 12px;
+            margin-left: 10px;
+        }
+        .status-success { background: #4CAF50; color: white; }
+        .status-error { background: #f44336; color: white; }
+        .status-pending { background: #ff9800; color: white; }
+        .platform-btns { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0; }
+        .loading { opacity: 0.6; pointer-events: none; }
+        #log {
+            background: #1e1e1e;
+            color: #d4d4d4;
+            padding: 15px;
+            border-radius: 4px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 12px;
+            height: 200px;
+            overflow-y: auto;
+            margin-top: 20px;
+        }
+        .log-entry {
+            padding: 4px 0;
+            border-bottom: 1px solid #333;
+        }
+        .log-entry:last-child {
+            border-bottom: none;
+        }
+        .log-info { color: #4fc3f7; }
+        .log-success { color: #81c784; }
+        .log-error { color: #e57373; }
+        .log-time { color: #9e9e9e; margin-right: 8px; }
+        .form-group {
+            margin: 10px 0;
+        }
+        .form-group label {
+            display: inline-block;
+            width: 120px;
+            font-size: 14px;
+            color: #666;
+        }
+        .form-group input, .form-group select {
+            padding: 8px 12px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+            width: 200px;
+        }
+        .form-group input:focus, .form-group select:focus {
+            outline: none;
+            border-color: #4CAF50;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 20px;
+            background: #e0e0e0;
+            border-radius: 10px;
+            margin: 10px 0;
+            overflow: hidden;
+        }
+        .progress-bar-inner {
+            height: 100%;
+            background: linear-gradient(90deg, #4CAF50, #8BC34A);
+            border-radius: 10px;
+            transition: width 0.3s;
+        }
+        .crawl-status {
+            padding: 15px;
+            background: #e8f5e9;
+            border-radius: 4px;
+            margin: 10px 0;
+            display: none;
+        }
+        .crawl-status.active {
+            display: block;
+        }
+        .crawl-status.error {
+            background: #ffebee;
+        }
+        /* 爬取结果列表样式 */
+        .crawl-result-list {
+            margin-top: 15px;
+            display: none;
+        }
+        .crawl-result-list.active {
+            display: block;
+        }
+        .crawl-result-list h4 {
+            margin: 0 0 10px 0;
+            color: #333;
+            border-bottom: 1px solid #e0e0e0;
+            padding-bottom: 8px;
+        }
+        .note-item {
+            background: #fafafa;
+            border: 1px solid #e0e0e0;
+            border-radius: 6px;
+            padding: 12px;
+            margin-bottom: 10px;
+            transition: box-shadow 0.2s;
+        }
+        .note-item:hover {
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+        .note-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 8px;
+        }
+        .note-title {
+            font-weight: bold;
+            color: #333;
+            font-size: 14px;
+            flex: 1;
+            margin-right: 10px;
+        }
+        .note-type {
+            font-size: 11px;
+            padding: 2px 6px;
+            border-radius: 3px;
+            background: #e3f2fd;
+            color: #1976d2;
+        }
+        .note-type.video {
+            background: #fff3e0;
+            color: #e65100;
+        }
+        .note-author {
+            font-size: 12px;
+            color: #666;
+            margin-bottom: 6px;
+        }
+        .note-content {
+            font-size: 13px;
+            color: #555;
+            line-height: 1.6;
+            margin-bottom: 8px;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .note-cover {
+            max-width: 300px;
+            max-height: 300px;
+            border-radius: 6px;
+            margin: 10px 0;
+            cursor: pointer;
+            display: block;
+        }
+        .note-cover:hover {
+            opacity: 0.9;
+        }
+        .note-id {
+            font-size: 11px;
+            color: #999;
+            margin-top: 6px;
+        }
+        .note-stats {
+            display: flex;
+            gap: 15px;
+            font-size: 12px;
+            color: #888;
+        }
+        .note-stats span {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+        .note-link {
+            font-size: 12px;
+            color: #1976d2;
+            text-decoration: none;
+            margin-top: 8px;
+            display: inline-block;
+        }
+        .note-link:hover {
+            text-decoration: underline;
+        }
+        .note-expand-btn {
+            font-size: 12px;
+            color: #9c27b0;
+            background: none;
+            border: 1px solid #9c27b0;
+            padding: 4px 10px;
+            border-radius: 3px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        .note-expand-btn:hover {
+            background: #9c27b0;
+            color: white;
+        }
+        .note-detail {
+            display: none;
+            margin-top: 10px;
+            padding: 12px;
+            background: #f5f5f5;
+            border-radius: 4px;
+            border-left: 3px solid #9c27b0;
+        }
+        .note-detail.active {
+            display: block;
+        }
+        .note-detail-content {
+            font-size: 13px;
+            color: #333;
+            line-height: 1.8;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+        .note-cover {
+            max-width: 200px;
+            max-height: 200px;
+            border-radius: 4px;
+            margin-top: 10px;
+            cursor: pointer;
+        }
+        .note-cover:hover {
+            opacity: 0.9;
+        }
+        .note-meta {
+            font-size: 11px;
+            color: #888;
+            margin-top: 8px;
+        }
+        .result-summary {
+            background: #e8f5e9;
+            padding: 10px 15px;
+            border-radius: 4px;
+            margin-bottom: 10px;
+            font-size: 14px;
+            color: #2e7d32;
+        }
+        .result-summary.error {
+            background: #ffebee;
+            color: #c62828;
+        }
+    </style>
+</head>
+<body>
+    <h1>CNews API 测试页面</h1>
+
+    <div class="card">
+        <h2>基础接口</h2>
+        <button class="btn btn-primary" onclick="testAPI('GET', '/health')">健康检查 /health</button>
+        <button class="btn btn-primary" onclick="testAPI('GET', '/alive')">存活检测 /alive</button>
+        <button class="btn btn-info" onclick="testAPI('GET', '/api/system/info')">系统信息</button>
+        <button class="btn btn-info" onclick="testAPI('GET', '/api/stats')">统计数据</button>
+        <div id="result-basic" class="result">点击按钮测试接口...</div>
+    </div>
+
+    <div class="card">
+        <h2>账号管理 - 扫码登录</h2>
+        <p>选择平台启动登录（会打开浏览器，在浏览器中扫码）：</p>
+        <div class="platform-btns">
+            <button class="btn btn-warning" onclick="startLogin('xiaohongshu')">小红书</button>
+            <button class="btn btn-warning" onclick="startLogin('bilibili')">B站</button>
+            <button class="btn btn-warning" onclick="startLogin('douyin')">抖音</button>
+            <button class="btn btn-warning" onclick="startLogin('kuaishou')">快手</button>
+            <button class="btn btn-warning" onclick="startLogin('weibo')">微博</button>
+        </div>
+        <button class="btn btn-info" onclick="testAPI('GET', '/api/accounts')">获取所有账号状态</button>
+        <button class="btn btn-danger" onclick="stopPolling()">停止轮询</button>
+        <div id="login-status" style="margin: 10px 0; padding: 10px; background: #e3f2fd; border-radius: 4px; display: none;">
+            <strong>登录状态：</strong><span id="current-status">-</span>
+        </div>
+        <div id="result-account" class="result">点击按钮测试账号接口...</div>
+    </div>
+
+    <div class="card">
+        <h2>小红书爬虫</h2>
+        <div class="form-group">
+            <label>搜索关键词：</label>
+            <input type="text" id="xhs-keyword" placeholder="请输入关键词" value="美食">
+        </div>
+        <div class="form-group">
+            <label>采集数量：</label>
+            <input type="number" id="xhs-max-count" value="5" min="1" max="100">
+        </div>
+        <div class="form-group">
+            <label>排序方式：</label>
+            <select id="xhs-sort-type">
+                <option value="general">综合排序</option>
+                <option value="popularity_descending">最热优先</option>
+                <option value="time_descending">最新优先</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>笔记类型：</label>
+            <select id="xhs-note-type">
+                <option value="0">全部</option>
+                <option value="1">仅视频</option>
+                <option value="2">仅图文</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>采集评论：</label>
+            <select id="xhs-crawl-comments">
+                <option value="true">是</option>
+                <option value="false">否</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>每篇评论数：</label>
+            <input type="number" id="xhs-max-comments" value="20" min="10" max="200">
+        </div>
+        <button class="btn btn-purple" onclick="startXhsCrawl()">开始采集</button>
+        <button class="btn btn-danger" onclick="stopXhsCrawl()">停止采集</button>
+        <button class="btn btn-info" onclick="checkXhsProgress()">刷新进度</button>
+
+        <div id="xhs-crawl-status" class="crawl-status">
+            <div><strong>任务ID：</strong><span id="xhs-task-id">-</span></div>
+            <div><strong>状态：</strong><span id="xhs-status">-</span></div>
+            <div><strong>笔记进度：</strong><span id="xhs-notes-progress">0/0</span></div>
+            <div><strong>评论数：</strong><span id="xhs-comments-count">0</span></div>
+            <div class="progress-bar">
+                <div id="xhs-progress-bar" class="progress-bar-inner" style="width: 0%"></div>
+            </div>
+        </div>
+        <div id="result-xhs" class="result">点击按钮测试小红书爬虫接口...</div>
+
+        <!-- 爬取结果列表 -->
+        <div id="xhs-result-list" class="crawl-result-list">
+            <h4>本次爬取内容</h4>
+            <div id="xhs-result-summary" class="result-summary"></div>
+            <div id="xhs-notes-list"></div>
+        </div>
+    </div>
+
+    <div class="card">
+        <h2>任务管理</h2>
+        <button class="btn btn-info" onclick="testAPI('GET', '/api/tasks')">获取任务列表</button>
+        <button class="btn btn-info" onclick="testAPI('GET', '/api/tasks/recent')">获取最近任务</button>
+        <div id="result-task" class="result">点击按钮测试任务接口...</div>
+    </div>
+
+    <div class="card">
+        <h2>内容管理</h2>
+        <button class="btn btn-info" onclick="testAPI('GET', '/api/contents')">获取内容列表</button>
+        <button class="btn btn-info" onclick="testAPI('GET', '/api/contents?platform=xiaohongshu')">获取小红书内容</button>
+        <div id="result-content" class="result">点击按钮测试内容接口...</div>
+    </div>
+
+    <div class="card">
+        <h2>爬虫控制</h2>
+        <button class="btn btn-info" onclick="testAPI('GET', '/api/crawler/status')">获取爬虫状态</button>
+        <div id="result-crawler" class="result">点击按钮测试爬虫接口...</div>
+    </div>
+
+    <div class="card">
+        <h2>设置</h2>
+        <button class="btn btn-info" onclick="testAPI('GET', '/api/settings')">获取设置</button>
+        <button class="btn btn-info" onclick="testAPI('GET', '/api/openrouter/models')">获取模型列表</button>
+        <div id="result-settings" class="result">点击按钮测试设置接口...</div>
+    </div>
+
+    <h2>请求日志</h2>
+    <div id="log"></div>
+    <button class="btn btn-danger" onclick="clearLog()">清空日志</button>
+
+    <script>
+        const API_BASE = 'http://127.0.0.1:8000';
+
+        function log(message, type = 'info') {
+            const logDiv = document.getElementById('log');
+            const time = new Date().toLocaleTimeString();
+            const className = `log-${type}`;
+
+            const logEntry = document.createElement('div');
+            logEntry.className = 'log-entry';
+            logEntry.innerHTML = `<span class="log-time">[${time}]</span> <span class="${className}">${message}</span>`;
+
+            logDiv.appendChild(logEntry);
+            logDiv.scrollTop = logDiv.scrollHeight;
+        }
+
+        function clearLog() {
+            document.getElementById('log').innerHTML = '';
+        }
+
+        async function testAPI(method, path, body = null) {
+            const resultId = getResultId(path);
+            const resultDiv = document.getElementById(resultId);
+
+            log(`${method} ${path}`, 'info');
+            resultDiv.innerHTML = '请求中...';
+
+            try {
+                const options = {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' }
+                };
+                if (body) {
+                    options.body = JSON.stringify(body);
+                }
+
+                const startTime = Date.now();
+                const response = await fetch(API_BASE + path, options);
+                const elapsed = Date.now() - startTime;
+
+                const data = await response.json();
+
+                log(`响应 ${response.status} (${elapsed}ms)`, response.ok ? 'success' : 'error');
+                resultDiv.innerHTML = `状态: ${response.status} (${elapsed}ms)\n\n${JSON.stringify(data, null, 2)}`;
+
+                return data;
+            } catch (error) {
+                log(`错误: ${error.message}`, 'error');
+                resultDiv.innerHTML = `错误: ${error.message}`;
+                return null;
+            }
+        }
+
+        function getResultId(path) {
+            if (path.includes('/accounts')) return 'result-account';
+            if (path.includes('/tasks')) return 'result-task';
+            if (path.includes('/contents')) return 'result-content';
+            if (path.includes('/crawler/xhs')) return 'result-xhs';
+            if (path.includes('/crawler')) return 'result-crawler';
+            if (path.includes('/settings') || path.includes('/openrouter')) return 'result-settings';
+            return 'result-basic';
+        }
+
+        // ==================== 登录相关 ====================
+        let pollingTimer = null;
+        let currentSessionKey = null;
+        let currentPlatform = null;
+
+        function stopPolling() {
+            if (pollingTimer) {
+                clearInterval(pollingTimer);
+                pollingTimer = null;
+                log('已停止轮询', 'info');
+                document.getElementById('login-status').style.display = 'none';
+            }
+        }
+
+        async function checkLoginStatus() {
+            if (!currentSessionKey || !currentPlatform) return;
+
+            try {
+                const response = await fetch(`${API_BASE}/api/accounts/${currentPlatform}/login/status?session_key=${currentSessionKey}`);
+                const data = await response.json();
+
+                const statusSpan = document.getElementById('current-status');
+                const status = data.data?.status || 'unknown';
+
+                const statusMap = {
+                    'waiting': '等待扫码...',
+                    'scanned': '已扫码，请在手机上确认',
+                    'confirmed': '✅ 登录成功！',
+                    'expired': '❌ 会话已过期或浏览器已关闭'
+                };
+
+                statusSpan.textContent = statusMap[status] || status;
+                log(`登录状态: ${status}`, status === 'confirmed' ? 'success' : 'info');
+
+                if (status === 'confirmed') {
+                    stopPolling();
+                    log('登录成功，已停止轮询', 'success');
+                    testAPI('GET', '/api/accounts');
+                } else if (status === 'expired') {
+                    stopPolling();
+                    log('会话已过期', 'error');
+                }
+            } catch (error) {
+                log(`检查状态失败: ${error.message}`, 'error');
+            }
+        }
+
+        async function startLogin(platform) {
+            stopPolling();
+
+            const resultDiv = document.getElementById('result-account');
+            const statusDiv = document.getElementById('login-status');
+
+            log(`启动 ${platform} 登录（打开浏览器）...`, 'info');
+            resultDiv.innerHTML = '正在启动浏览器...';
+            statusDiv.style.display = 'none';
+
+            try {
+                const startTime = Date.now();
+                const response = await fetch(`${API_BASE}/api/accounts/${platform}/login/start`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' }
+                });
+                const elapsed = Date.now() - startTime;
+
+                const data = await response.json();
+                log(`响应 ${response.status} (${elapsed}ms)`, response.ok ? 'success' : 'error');
+
+                resultDiv.innerHTML = `状态: ${response.status} (${elapsed}ms)\n\n${JSON.stringify(data, null, 2)}`;
+
+                if (data.data && data.data.session_key) {
+                    currentSessionKey = data.data.session_key;
+                    currentPlatform = platform;
+
+                    statusDiv.style.display = 'block';
+                    document.getElementById('current-status').textContent = '浏览器已打开，请扫码登录...';
+
+                    log('开始轮询登录状态（每2秒）', 'info');
+                    pollingTimer = setInterval(checkLoginStatus, 2000);
+                }
+            } catch (error) {
+                log(`错误: ${error.message}`, 'error');
+                resultDiv.innerHTML = `错误: ${error.message}`;
+            }
+        }
+
+        // ==================== 小红书爬虫相关 ====================
+        let xhsTaskId = null;
+        let xhsPollingTimer = null;
+
+        async function startXhsCrawl() {
+            const keyword = document.getElementById('xhs-keyword').value;
+            const maxCount = parseInt(document.getElementById('xhs-max-count').value);
+            const sortType = document.getElementById('xhs-sort-type').value;
+            const noteType = parseInt(document.getElementById('xhs-note-type').value);
+            const crawlComments = document.getElementById('xhs-crawl-comments').value === 'true';
+            const maxComments = parseInt(document.getElementById('xhs-max-comments').value);
+
+            if (!keyword) {
+                alert('请输入搜索关键词');
+                return;
+            }
+
+            const body = {
+                keyword: keyword,
+                max_count: maxCount,
+                sort_type: sortType,
+                note_type: noteType,
+                crawl_comments: crawlComments,
+                max_comments_per_note: maxComments,
+                crawl_sub_comments: true,
+                crawl_interval: 1.5
+            };
+
+            log(`启动小红书爬虫: ${keyword}`, 'info');
+
+            const data = await testAPI('POST', '/api/crawler/xhs/search', body);
+
+            if (data && data.data && data.data.task_id) {
+                xhsTaskId = data.data.task_id;
+                document.getElementById('xhs-task-id').textContent = xhsTaskId;
+                document.getElementById('xhs-crawl-status').classList.add('active');
+                document.getElementById('xhs-crawl-status').classList.remove('error');
+
+                // 隐藏之前的结果列表
+                document.getElementById('xhs-result-list').classList.remove('active');
+
+                // 重置进度显示
+                document.getElementById('xhs-status').textContent = '采集中...';
+                document.getElementById('xhs-notes-progress').textContent = '0/0';
+                document.getElementById('xhs-comments-count').textContent = '0';
+                document.getElementById('xhs-progress-bar').style.width = '0%';
+
+                log(`任务已启动: ${xhsTaskId}`, 'success');
+
+                // 开始轮询进度
+                if (xhsPollingTimer) clearInterval(xhsPollingTimer);
+                xhsPollingTimer = setInterval(checkXhsProgress, 2000);
+            }
+        }
+
+        async function checkXhsProgress() {
+            if (!xhsTaskId) {
+                log('没有正在运行的任务', 'error');
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_BASE}/api/crawler/xhs/progress/${xhsTaskId}`);
+                const data = await response.json();
+
+                if (data.data) {
+                    const progress = data.data;
+
+                    document.getElementById('xhs-status').textContent = getStatusText(progress.status);
+                    document.getElementById('xhs-notes-progress').textContent = `${progress.crawled_notes}/${progress.total_notes}`;
+                    document.getElementById('xhs-comments-count').textContent = progress.total_comments;
+
+                    // 更新进度条
+                    const percent = progress.total_notes > 0
+                        ? Math.round((progress.crawled_notes / progress.total_notes) * 100)
+                        : 0;
+                    document.getElementById('xhs-progress-bar').style.width = percent + '%';
+
+                    // 更新结果显示
+                    document.getElementById('result-xhs').innerHTML = JSON.stringify(data, null, 2);
+
+                    // 如果任务完成，停止轮询
+                    if (['completed', 'failed', 'stopped'].includes(progress.status)) {
+                        if (xhsPollingTimer) {
+                            clearInterval(xhsPollingTimer);
+                            xhsPollingTimer = null;
+                        }
+
+                        if (progress.status === 'completed') {
+                            log(`爬取完成: ${progress.crawled_notes} 篇笔记, ${progress.total_comments} 条评论`, 'success');
+                            // 加载并显示爬取的内容列表
+                            await loadCrawledContents(progress.crawled_notes, progress.total_comments);
+                        } else if (progress.status === 'failed') {
+                            log(`爬取失败: ${progress.error}`, 'error');
+                            document.getElementById('xhs-crawl-status').classList.add('error');
+                            showCrawlError(progress.error);
+                        }
+                    }
+                }
+            } catch (error) {
+                log(`获取进度失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 加载爬取的内容列表
+        async function loadCrawledContents(notesCount, commentsCount) {
+            log('正在加载爬取内容列表...', 'info');
+
+            try {
+                // 获取最新的小红书内容，按时间倒序
+                const response = await fetch(`${API_BASE}/api/contents?platform=xiaohongshu&page_size=${notesCount + 5}`);
+                const data = await response.json();
+
+                if (data.data && data.data.items) {
+                    displayCrawledContents(data.data.items, notesCount, commentsCount);
+                    log(`已加载 ${data.data.items.length} 条内容`, 'success');
+                } else {
+                    log('未获取到内容数据', 'error');
+                }
+            } catch (error) {
+                log(`加载内容失败: ${error.message}`, 'error');
+            }
+        }
+
+        // 显示爬取的内容列表
+        function displayCrawledContents(items, notesCount, commentsCount) {
+            const listContainer = document.getElementById('xhs-result-list');
+            const summaryDiv = document.getElementById('xhs-result-summary');
+            const notesListDiv = document.getElementById('xhs-notes-list');
+
+            // 显示摘要
+            summaryDiv.innerHTML = `✅ 本次成功爬取 <strong>${notesCount}</strong> 篇笔记，<strong>${commentsCount}</strong> 条评论`;
+            summaryDiv.classList.remove('error');
+
+            // 生成内容列表HTML
+            let html = '';
+            // 只显示最近爬取的内容（根据数量）
+            const recentItems = items.slice(0, notesCount);
+
+            recentItems.forEach((item, index) => {
+                const noteType = item.noteType === 'video' ? 'video' : 'normal';
+                const typeText = item.noteType === 'video' ? '视频' : '图文';
+
+                html += `
+                    <div class="note-item">
+                        <div class="note-header">
+                            <div class="note-title">${escapeHtml(item.title || '无标题')}</div>
+                            <span class="note-type ${noteType}">${typeText}</span>
+                        </div>
+                        <div class="note-author">作者: ${escapeHtml(item.authorName || '未知')}</div>
+                        <div class="note-content">${escapeHtml(item.content || '')}</div>
+                        <div class="note-stats">
+                            <span>❤️ ${formatNumber(item.likeCount || 0)}</span>
+                            <span>💬 ${formatNumber(item.commentCount || 0)}</span>
+                            <span>🔗 ${formatNumber(item.shareCount || 0)}</span>
+                            <span>👁️ ${formatNumber(item.viewCount || 0)}</span>
+                        </div>
+                        ${item.url ? `<a href="${item.url}" target="_blank" class="note-link">查看原文 →</a>` : ''}
+                    </div>
+                `;
+            });
+
+            notesListDiv.innerHTML = html || '<div style="color: #999; text-align: center; padding: 20px;">暂无内容</div>';
+
+            // 显示列表区域
+            listContainer.classList.add('active');
+        }
+
+        // 显示爬取错误
+        function showCrawlError(errorMsg) {
+            const listContainer = document.getElementById('xhs-result-list');
+            const summaryDiv = document.getElementById('xhs-result-summary');
+            const notesListDiv = document.getElementById('xhs-notes-list');
+
+            summaryDiv.innerHTML = `❌ 爬取失败: ${escapeHtml(errorMsg || '未知错误')}`;
+            summaryDiv.classList.add('error');
+            notesListDiv.innerHTML = '';
+
+            listContainer.classList.add('active');
+        }
+
+        // 辅助函数: HTML转义
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        // 辅助函数: 格式化数字
+        function formatNumber(num) {
+            if (num >= 10000) {
+                return (num / 10000).toFixed(1) + 'w';
+            } else if (num >= 1000) {
+                return (num / 1000).toFixed(1) + 'k';
+            }
+            return num.toString();
+        }
+
+        async function stopXhsCrawl() {
+            if (!xhsTaskId) {
+                log('没有正在运行的任务', 'error');
+                return;
+            }
+
+            log(`停止任务: ${xhsTaskId}`, 'info');
+            await testAPI('POST', `/api/crawler/xhs/stop/${xhsTaskId}`);
+
+            if (xhsPollingTimer) {
+                clearInterval(xhsPollingTimer);
+                xhsPollingTimer = null;
+            }
+        }
+
+        function getStatusText(status) {
+            const map = {
+                'pending': '等待中',
+                'running': '采集中...',
+                'completed': '✅ 已完成',
+                'failed': '❌ 失败',
+                'stopped': '⏹ 已停止'
+            };
+            return map[status] || status;
+        }
+
+        // 页面加载时测试连接
+        window.onload = function() {
+            log('页面已加载，准备测试...', 'info');
+            testAPI('GET', '/health');
+        };
+    </script>
+</body>
+</html>
