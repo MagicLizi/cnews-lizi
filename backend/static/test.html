@@ -309,16 +309,32 @@
 
     <div class="card">
         <h2>账号管理 - 扫码登录</h2>
-        <p>选择平台启动登录（会打开浏览器，在浏览器中扫码）：</p>
+        <p>选择平台启动登录，扫描二维码完成登录：</p>
         <div class="platform-btns">
             <button class="btn btn-warning" onclick="startLogin('xiaohongshu')">小红书</button>
-            <button class="btn btn-warning" onclick="startLogin('bilibili')">B站</button>
             <button class="btn btn-warning" onclick="startLogin('douyin')">抖音</button>
             <button class="btn btn-warning" onclick="startLogin('kuaishou')">快手</button>
-            <button class="btn btn-warning" onclick="startLogin('weibo')">微博</button>
         </div>
         <button class="btn btn-info" onclick="testAPI('GET', '/api/accounts')">获取所有账号状态</button>
         <button class="btn btn-danger" onclick="stopPolling()">停止轮询</button>
+        <button class="btn btn-danger" onclick="cancelCurrentLogin()">取消登录</button>
+
+        <!-- 二维码显示区域 -->
+        <div id="qrcode-container" style="margin: 15px 0; padding: 20px; background: white; border-radius: 8px; text-align: center; display: none; border: 2px solid #4CAF50;">
+            <h3 style="margin: 0 0 15px 0; color: #333;">请使用 <span id="platform-name">App</span> 扫码</h3>
+            <div id="qrcode-loading" style="display: none;">
+                <div style="font-size: 24px; margin: 20px;">⏳</div>
+                <p>正在获取二维码...</p>
+            </div>
+            <img id="qrcode-image" src="" alt="登录二维码" style="max-width: 200px; max-height: 200px; border: 1px solid #ddd; border-radius: 4px; display: none;" />
+            <div id="qrcode-error" style="display: none; color: #f44336;">
+                <div style="font-size: 24px; margin: 20px;">❌</div>
+                <p>获取二维码失败，请重试</p>
+            </div>
+            <div id="login-status-text" style="margin-top: 15px; font-size: 16px; font-weight: bold; color: #666;"></div>
+            <button class="btn btn-info" onclick="refreshQrcode()" style="margin-top: 10px;">🔄 刷新二维码</button>
+        </div>
+
         <div id="login-status" style="margin: 10px 0; padding: 10px; background: #e3f2fd; border-radius: 4px; display: none;">
             <strong>登录状态：</strong><span id="current-status">-</span>
         </div>
@@ -484,12 +500,79 @@
         let currentSessionKey = null;
         let currentPlatform = null;
 
+        const platformNames = {
+            'xiaohongshu': '小红书',
+            'douyin': '抖音',
+            'kuaishou': '快手',
+            'bilibili': 'B站',
+            'weibo': '微博'
+        };
+
         function stopPolling() {
             if (pollingTimer) {
                 clearInterval(pollingTimer);
                 pollingTimer = null;
                 log('已停止轮询', 'info');
-                document.getElementById('login-status').style.display = 'none';
+            }
+        }
+
+        function hideQrcodeContainer() {
+            document.getElementById('qrcode-container').style.display = 'none';
+            document.getElementById('login-status').style.display = 'none';
+        }
+
+        function showQrcodeLoading() {
+            const container = document.getElementById('qrcode-container');
+            container.style.display = 'block';
+            document.getElementById('qrcode-loading').style.display = 'block';
+            document.getElementById('qrcode-image').style.display = 'none';
+            document.getElementById('qrcode-error').style.display = 'none';
+            document.getElementById('login-status-text').textContent = '正在获取二维码...';
+        }
+
+        function showQrcodeImage(base64Data) {
+            document.getElementById('qrcode-loading').style.display = 'none';
+            document.getElementById('qrcode-error').style.display = 'none';
+
+            const img = document.getElementById('qrcode-image');
+            // 确保 base64 数据有正确的前缀
+            if (base64Data.startsWith('data:image')) {
+                img.src = base64Data;
+            } else {
+                img.src = `data:image/png;base64,${base64Data}`;
+            }
+            img.style.display = 'block';
+            document.getElementById('login-status-text').textContent = '请使用手机扫描二维码';
+        }
+
+        function showQrcodeError() {
+            document.getElementById('qrcode-loading').style.display = 'none';
+            document.getElementById('qrcode-image').style.display = 'none';
+            document.getElementById('qrcode-error').style.display = 'block';
+            document.getElementById('login-status-text').textContent = '获取二维码失败';
+        }
+
+        function updateLoginStatusText(status) {
+            const statusTextDiv = document.getElementById('login-status-text');
+            const statusMap = {
+                'waiting': '⏳ 等待扫码...',
+                'scanned': '📱 已扫码，请在手机上确认',
+                'confirmed': '✅ 登录成功！',
+                'expired': '❌ 二维码已过期',
+                'need_refresh': '🔄 需要刷新二维码',
+                'need_verify': '⚠️ 需要验证'
+            };
+            statusTextDiv.textContent = statusMap[status] || status;
+
+            // 更新颜色
+            if (status === 'confirmed') {
+                statusTextDiv.style.color = '#4CAF50';
+            } else if (status === 'expired' || status === 'need_verify') {
+                statusTextDiv.style.color = '#f44336';
+            } else if (status === 'scanned') {
+                statusTextDiv.style.color = '#ff9800';
+            } else {
+                statusTextDiv.style.color = '#666';
             }
         }
 
@@ -507,19 +590,31 @@
                     'waiting': '等待扫码...',
                     'scanned': '已扫码，请在手机上确认',
                     'confirmed': '✅ 登录成功！',
-                    'expired': '❌ 会话已过期或浏览器已关闭'
+                    'expired': '❌ 二维码已过期',
+                    'need_refresh': '🔄 需要刷新二维码',
+                    'need_verify': '⚠️ 需要验证'
                 };
 
                 statusSpan.textContent = statusMap[status] || status;
+                updateLoginStatusText(status);
                 log(`登录状态: ${status}`, status === 'confirmed' ? 'success' : 'info');
+
+                // 如果返回了新的二维码（need_refresh 状态），显示它
+                if (data.data?.qrcode_base64) {
+                    showQrcodeImage(data.data.qrcode_base64);
+                }
 
                 if (status === 'confirmed') {
                     stopPolling();
                     log('登录成功，已停止轮询', 'success');
+                    // 3秒后隐藏二维码容器
+                    setTimeout(() => {
+                        hideQrcodeContainer();
+                    }, 3000);
                     testAPI('GET', '/api/accounts');
                 } else if (status === 'expired') {
                     stopPolling();
-                    log('会话已过期', 'error');
+                    log('二维码已过期', 'error');
                 }
             } catch (error) {
                 log(`检查状态失败: ${error.message}`, 'error');
@@ -532,9 +627,15 @@
             const resultDiv = document.getElementById('result-account');
             const statusDiv = document.getElementById('login-status');
 
-            log(`启动 ${platform} 登录（打开浏览器）...`, 'info');
-            resultDiv.innerHTML = '正在启动浏览器...';
+            // 设置平台名称
+            document.getElementById('platform-name').textContent = platformNames[platform] || platform;
+
+            log(`启动 ${platformNames[platform] || platform} 登录...`, 'info');
+            resultDiv.innerHTML = '正在获取二维码...';
             statusDiv.style.display = 'none';
+
+            // 显示二维码加载状态
+            showQrcodeLoading();
 
             try {
                 const startTime = Date.now();
@@ -553,16 +654,86 @@
                     currentSessionKey = data.data.session_key;
                     currentPlatform = platform;
 
+                    // 显示二维码
+                    if (data.data.qrcode_base64) {
+                        showQrcodeImage(data.data.qrcode_base64);
+                        log('二维码获取成功，请扫码登录', 'success');
+                    } else {
+                        showQrcodeError();
+                        log('未获取到二维码', 'error');
+                    }
+
                     statusDiv.style.display = 'block';
-                    document.getElementById('current-status').textContent = '浏览器已打开，请扫码登录...';
+                    document.getElementById('current-status').textContent = '等待扫码...';
 
                     log('开始轮询登录状态（每2秒）', 'info');
                     pollingTimer = setInterval(checkLoginStatus, 2000);
+                } else {
+                    showQrcodeError();
+                    log('登录启动失败', 'error');
                 }
             } catch (error) {
                 log(`错误: ${error.message}`, 'error');
                 resultDiv.innerHTML = `错误: ${error.message}`;
+                showQrcodeError();
             }
+        }
+
+        async function refreshQrcode() {
+            if (!currentSessionKey || !currentPlatform) {
+                log('没有活动的登录会话', 'error');
+                return;
+            }
+
+            log('刷新二维码...', 'info');
+            showQrcodeLoading();
+
+            try {
+                const response = await fetch(`${API_BASE}/api/accounts/${currentPlatform}/login/refresh?session_key=${currentSessionKey}`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+
+                if (data.data && data.data.qrcode_base64) {
+                    showQrcodeImage(data.data.qrcode_base64);
+                    updateLoginStatusText('waiting');
+                    log('二维码已刷新', 'success');
+
+                    // 重新开始轮询
+                    stopPolling();
+                    pollingTimer = setInterval(checkLoginStatus, 2000);
+                } else {
+                    showQrcodeError();
+                    log('刷新二维码失败', 'error');
+                }
+            } catch (error) {
+                log(`刷新失败: ${error.message}`, 'error');
+                showQrcodeError();
+            }
+        }
+
+        async function cancelCurrentLogin() {
+            if (!currentSessionKey || !currentPlatform) {
+                log('没有活动的登录会话', 'info');
+                hideQrcodeContainer();
+                return;
+            }
+
+            log('取消登录...', 'info');
+            stopPolling();
+
+            try {
+                await fetch(`${API_BASE}/api/accounts/${currentPlatform}/login/cancel?session_key=${currentSessionKey}`, {
+                    method: 'POST'
+                });
+                log('登录已取消', 'info');
+            } catch (error) {
+                log(`取消失败: ${error.message}`, 'error');
+            }
+
+            currentSessionKey = null;
+            currentPlatform = null;
+            hideQrcodeContainer();
         }
 
         // ==================== 小红书爬虫相关 ====================

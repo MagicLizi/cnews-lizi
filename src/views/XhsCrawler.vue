@@ -414,6 +414,8 @@ const checkLoginStatusAndLogin = async (): Promise<boolean> => {
 
 // 处理登录
 const handleLogin = async () => {
+  console.log('[小红书登录] 开始启动登录流程')
+
   loginStatus.value = 'waiting'
   loginUsername.value = ''
   loginExpireIn.value = 300
@@ -421,26 +423,33 @@ const handleLogin = async () => {
   qrcodeLoading.value = true
   loginDialogVisible.value = true
 
+  console.log('[小红书登录] 对话框已设置为可见:', loginDialogVisible.value)
+
   try {
+    console.log('[小红书登录] 调用登录接口...')
     const res = await startLogin('xiaohongshu')
+    console.log('[小红书登录] 登录接口返回:', res)
+
     loginSessionKey.value = res.session_key
     loginExpireIn.value = res.expire_in || 300
 
     if (res.qrcode_base64) {
       qrcodeBase64.value = res.qrcode_base64
-      console.log('[小红书登录] 二维码获取成功')
+      console.log('[小红书登录] 二维码获取成功，长度:', res.qrcode_base64.length)
     } else {
+      console.warn('[小红书登录] 未获取到二维码数据')
       ElMessage.warning('未获取到二维码，请重试')
     }
 
     qrcodeLoading.value = false
+    console.log('[小红书登录] 加载状态已关闭')
 
     // 开始轮询登录状态
     startLoginPolling()
     // 开始倒计时
     startLoginExpireCountdown()
   } catch (error) {
-    console.error('启动登录失败:', error)
+    console.error('[小红书登录] 启动登录失败:', error)
     ElMessage.error('启动登录失败，请重试')
     loginDialogVisible.value = false
     qrcodeLoading.value = false

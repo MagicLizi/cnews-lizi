@@ -361,26 +361,41 @@ const checkLoginStatusAndLogin = async (): Promise<boolean> => {
 
 // 启动登录流程
 const startLoginProcess = async () => {
+  console.log('[抖音登录] 开始启动登录流程')
+
+  // 先设置对话框可见
   loginDialogVisible.value = true
   qrcodeLoading.value = true
   loginStatus.value = 'waiting'
   loginUsername.value = ''
   qrcodeBase64.value = ''
 
+  console.log('[抖音登录] 对话框已设置为可见:', loginDialogVisible.value)
+
   try {
+    console.log('[抖音登录] 调用登录接口...')
     const res = await startLogin('douyin')
+    console.log('[抖音登录] 登录接口返回:', res)
+
     loginSessionKey.value = res.session_key
-    loginExpireIn.value = res.expire_in
+    loginExpireIn.value = res.expire_in || 300
+
     if (res.qrcode_base64) {
       qrcodeBase64.value = res.qrcode_base64
+      console.log('[抖音登录] 二维码获取成功，长度:', res.qrcode_base64.length)
+    } else {
+      console.warn('[抖音登录] 未获取到二维码数据')
+      ElMessage.warning('未获取到二维码，请重试')
     }
+
     // 开始轮询登录状态
     startLoginPolling()
   } catch (error) {
-    console.error('启动登录失败:', error)
+    console.error('[抖音登录] 启动登录失败:', error)
     ElMessage.error('启动登录失败，请重试')
   } finally {
     qrcodeLoading.value = false
+    console.log('[抖音登录] 加载状态已关闭')
   }
 }
 
